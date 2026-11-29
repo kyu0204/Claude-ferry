@@ -1,0 +1,41 @@
+{
+  "name": "session-vault",
+  "version": "0.3.0",
+  "author": { "name": "leekyu0204" },
+  "description": "Back up Claude Code sessions to a synced folder (e.g. Google Drive), keep chosen sessions in step across PCs (transcript and git state), resume them on another PC, group related sessions, or load past sessions' context into the current one.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1\" hookstart",
+            "timeout": 90
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1\" hookstop",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1\" hook",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}

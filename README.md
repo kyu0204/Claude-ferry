@@ -1,0 +1,83 @@
+# session-vault
+
+Back up Claude Code sessions to a folder synced by Google Drive (or any cloud client), then on another PC restore only the sessions you want, re-link them to project folders whose names or layout differ, and either resume the original session or load its context into the current one.
+
+## Install
+
+```powershell
+claude plugin marketplace add <path or git URL of this folder>
+claude plugin install session-vault@session-vault
+```
+
+Restart the Claude desktop app (or start a new CLI session) afterwards.
+
+## Skills
+
+| Skill | What it does |
+|---|---|
+| `/session-vault:backup` | Set the vault folder, back up sessions now |
+| `/session-vault:resume` | Find a session, restore it (path remapping), open it with `claude --resume` in a new terminal |
+| `/session-vault:load` | Turn an old session into a digest and continue its work in the current conversation |
+| `/session-vault:link` | Link chosen sessions to their git/GitHub state; list or unlink them |
+
+Hooks (all idle until a vault is set):
+
+| Hook | What it does |
+|---|---|
+| `Stop` | Backs up the running session, at most every 5 minutes |
+| `SessionEnd` | Backs up the finished session; refreshes the git snapshot of a linked session |
+| `SessionStart` | Brings every linked session on this PC up to date from the vault; warns when the window just opened holds an older copy than the vault, or when a linked session's clone is behind |
+
+## Keeping copies in step
+
+Transcripts only grow, so two copies of a session are compared line by line (each line's `uuid`, or a hash of the line without its `cwd`, so copies restored under another folder still compare equal):
+
+- one copy is a prefix of the other: the longer one wins. A backup copies this PC's newer turns to the vault; `sync` (and the SessionStart hook, for linked sessions) copies the vault's newer turns to this PC, rewriting `cwd` into this PC's folder.
+- both copies added turns: nothing is overwritten. The backup sets this PC's copy aside in `<vault>\conflicts\`, and `sync -Id <id> -Prefer local|vault` picks the winner (the loser is kept in `conflicts\`).
+- a copy written in the last 2 minutes is treated as open in a window and is not replaced (`-Force` overrides).
+
+A running window cannot reload its conversation, so when the conversation went on at another PC, close the window and reopen it with `open -Id <id>`, which syncs first.
+
+## Linked sessions
+
+Only sessions you pick are linked (`link -Current` or `link -Id <prefix>`, optionally `-Group <name>`). Each gets `<vault>\links\<id>.json` with the repository's `origin` remote, branch, HEAD, whether HEAD is pushed, uncommitted tracked files, the untracked count, the commits the session made, and its group. Nothing is written to the repository or GitHub.
+
+A linked session that is only in the vault is restored on another PC into the clone whose `origin` matches (searched among the folders of this PC's sessions and two levels under the user folder, Documents, source\repos, and `config -SearchRoot` folders).
+
+`check -Id <prefix>` fetches and compares the clone with the git snapshot: `same`, `ahead` (newer, fine), `behind` (`-Pull` fast-forwards when clean and on the same branch), `not-pushed` (push from the original PC first), `diverged`, `missing`, `not-a-repo`. `open` syncs the transcript, runs the check, and refuses unless both are fine (`-Force` overrides).
+
+Groups tie together sessions of one piece of work; `digest -Group <name>` writes one digest of all of them, oldest first, for the `load` skill.
+
+## Script
+
+Everything goes through `scripts/vault.ps1` (Windows PowerShell 5.1+):
+
+```powershell
+vault.ps1 config -VaultDir "G:\My Drive\claude-sessions"
+vault.ps1 backup -All
+vault.ps1 list [-Source vault|local|<folder>] [-Filter text]
+vault.ps1 restore -Source <folder> -Id 51f15226 -ProjectPath "D:\work\pochamps" [-WithMemory]
+vault.ps1 restore -Source <folder> -All -PathMap @{ 'C:\Users\me\Documents\pjt' = 'D:\dev' }
+vault.ps1 open -Id 51f15226 [-Fork] [-PrintOnly]
+vault.ps1 digest -Id 51f15226 [-Source vault]
+vault.ps1 digest -Group valolineup
+vault.ps1 link -Current | -Id 51f15226 [-Group valolineup]
+vault.ps1 links [-Group valolineup]
+vault.ps1 unlink -Id 51f15226
+vault.ps1 sync -Id 51f15226 | -All [-ProjectPath "D:\work\pochamps"] [-Prefer local|vault] [-Force]
+vault.ps1 check -Id 51f15226 [-ProjectPath "D:\work\pochamps"] [-Pull] [-NoFetch]
+vault.ps1 config -SearchRoot "D:\dev","E:\work"
+```
+
+Vault layout mirrors `~/.claude/projects`: `<vault>\projects\<project-folder>\<session-id>.jsonl`, the session's side folder, the project's `memory\`, plus `<vault>\heads\` (line count and last line of each vault copy), `<vault>\links\`, `<vault>\conflicts\`, and `<vault>\titles.json` with the desktop app's session titles. To restore only some sessions, download just those `.jsonl` files (and their same-named folders) into any folder and pass it as `-Source`.
+
+## How re-linking works
+
+Claude Code files a session under a folder named after the project path, with every non-alphanumeric character replaced by `-`, and records the path as `cwd` in each line. `restore` writes the session into the folder for the new path and rewrites the recorded `cwd` values (sub-folders included). Paths mentioned inside the conversation text are left as they were.
+
+## Limits
+
+- `open` uses the Claude Code CLI; it must be signed in (`claude auth login`). Sessions restored this way may not appear in the desktop app's sidebar.
+- Running the same session on two PCs at the same time splits it; the copies are kept apart as a conflict, never merged.
+- Google Drive must have finished syncing the vault before the other PC reads it.
+- Transcripts can contain secrets you pasted; keep the vault private.
