@@ -43,6 +43,8 @@ param(
     [switch]$Pull,
     [switch]$NoFetch,
     [string]$Group,
+    [string]$Repo,
+    [switch]$NoRepo,
     [ValidateSet('local', 'vault')][string]$Prefer,
     [string[]]$SearchRoot,
     [int]$Limit = 30,
@@ -573,11 +575,21 @@ function Save-LinkSnapshot($s) {
     $dir = Get-LinksDir
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $file = Join-Path $dir ($s.Id + '.json')
-    $linkedAt = (Get-Date).ToString('o'); $grp = $null
+    $linkedAt = (Get-Date).ToString('o'); $grp = $null; $old = $null
     if (Test-Path $file) { try { $old = Read-Link $file; $linkedAt = $old.linkedAt; $grp = $old.group } catch {} }
     if ($script:GroupToSet) { $grp = $script:GroupToSet }
-    $git = if ($s.Cwd -and (Test-Path $s.Cwd)) { Get-GitState $s.Cwd } else { $null }
-    $commits = if ($git) { Get-SessionCommits $s.File.FullName $git.root } else { @() }
+    # Which repository: -Repo pins one (the session's work may live outside its folder), -NoRepo keeps
+    # only the conversation; otherwise the repository of the session's folder.
+    $noRepo = [bool]($old -and $old.noRepo); $pinned = [bool]($old -and $old.repoPinned); $base = $s.Cwd
+    if ($script:NoRepoToSet) { $noRepo = $true; $pinned = $false }
+    if ($script:RepoToSet) { $noRepo = $false; $pinned = $true; $base = $script:RepoToSet }
+    elseif ($pinned -and $old.repo) {
+        $base = Find-LocalClone $old.repo.remote
+        if (-not $base -and $old.repo.root -and (Test-Path $old.repo.root)) { $base = $old.repo.root }
+    }
+    $git = if ($noRepo) { $null } elseif ($base -and (Test-Path $base)) { Get-GitState $base } else { $null }
+    if ($pinned -and -not $git -and $old) { $git = $old.repo }
+    $commits = if ($git -and $git.root -and (Test-Path $git.root)) { Get-SessionCommits $s.File.FullName $git.root } elseif ($old) { @($old.commits) } else { @() }
     $o = [pscustomobject]@{
         sessionId = $s.Id
         title     = $s.Title
@@ -586,6 +598,8 @@ function Save-LinkSnapshot($s) {
         updatedAt = (Get-Date).ToString('o')
         pc        = $env:COMPUTERNAME
         cwd       = $s.Cwd
+        noRepo    = $noRepo
+        repoPinned = $pinned
         repo      = $git
         commits   = @($commits)
     }
@@ -662,6 +676,11 @@ function Get-LinkStatus($link, [string]$dir, [bool]$doFetch, [bool]$doPull) {
 
 function Resolve-LinkDir($link) {
     if ($ProjectPath) { return $ProjectPath }
+    if ($link.repoPinned -and $link.repo) {
+        $c = Find-LocalClone $link.repo.remote
+        if ($c) { return $c }
+        if ($link.repo.root -and (Test-Path $link.repo.root)) { return $link.repo.root }
+    }
     $local = @(Get-ChildItem $ProjectsDir -Recurse -File -Filter "$($link.sessionId).jsonl" -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -ne 'subagents' })
     if ($local.Count) { $c = (Get-SessionInfo $local[0] @{}).Cwd; if ($c -and (Test-Path $c)) { return $c } }
     if ($link.repo -and $link.repo.root -and (Test-Path $link.repo.root)) { return $link.repo.root }
@@ -894,8 +913,8 @@ switch ($Command) {
             [IO.File]::WriteAllText($stateFile, ($so | ConvertTo-Json -Depth 3), $Utf8)
 
             $link = Get-LinkFor $cur
-            if ($link) {
-                $dir = if ($h.cwd -and (Test-Path $h.cwd)) { $h.cwd } else { Resolve-LinkDir $link }
+            if ($link -and $link.repo) {
+                $dir = if ($h.cwd -and (Test-Path $h.cwd) -and -not $link.repoPinned) { $h.cwd } else { Resolve-LinkDir $link }
                 $st = Get-LinkStatus $link $dir $true $false
                 $msgs.Add("Linked session: git status '$($st.Status)' in $dir (snapshot from $($link.pc), $($link.updatedAt)). " + ($st.Notes -join ' '))
                 if ($st.Status -notin 'same', 'ahead') { $alert = $true }
@@ -936,6 +955,9 @@ switch ($Command) {
     'link' {
         if ($Current) { $s = Get-CurrentSession } else { $s = Get-OneSession $ClaudeHome }
         if ($Group) { $script:GroupToSet = $Group }
+        if ($Repo -and $NoRepo) { throw "Pass -Repo or -NoRepo, not both." }
+        if ($Repo) { if (-not (Test-Path $Repo)) { throw "Folder not found: $Repo" }; $script:RepoToSet = (Resolve-Path $Repo).Path }
+        if ($NoRepo) { $script:NoRepoToSet = $true }
         $null = Invoke-Backup @($s.File.FullName)
         $o = Save-LinkSnapshot $s
         Write-Output ("linked {0}  {1}{2}" -f $s.Id, $s.Title, $(if ($o.group) { "  [group: $($o.group)]" }))
@@ -944,7 +966,8 @@ switch ($Command) {
             Write-Output ("branch: {0}  HEAD: {1} {2}  pushed: {3}  uncommitted: {4} changed, {5} untracked" -f $o.repo.branch, (Get-ShortHash $o.repo.head), $o.repo.headSubject, $o.repo.headPushed, $o.repo.changed, $o.repo.untracked)
             Write-Output ("commits made in this session: {0}" -f @($o.commits).Count)
             foreach ($c in @($o.commits)) { Write-Output ("  {0} {1}{2}" -f (Get-ShortHash $c.hash), $c.subject, $(if (-not $c.pushed) { '  (not pushed)' })) }
-        } else { Write-Output "Not a git repository: $($s.Cwd). Only the session itself is kept." }
+        } elseif ($o.noRepo) { Write-Output "No repository (-NoRepo): only the conversation is kept and synced." }
+        else { Write-Output "Not a git repository: $($s.Cwd). Only the conversation is kept; pass -Repo <folder> if its work lives elsewhere." }
         Write-Output "Snapshot: $(Join-Path (Get-LinksDir) ($s.Id + '.json'))  (refreshed each time the session ends)"
     }
     'unlink' {
@@ -1021,8 +1044,10 @@ switch ($Command) {
         if (-not $cwd -or -not (Test-Path $cwd)) { throw "Project folder '$cwd' for this session does not exist on this PC. Restore it with -ProjectPath first." }
         if (Get-VaultDir) {
             $lf = Join-Path (Get-LinksDir) ($s.Id + '.json')
-            if (Test-Path $lf) {
-                $st = Get-LinkStatus (Read-Link $lf) $cwd (-not $NoFetch) $false
+            $lk = if (Test-Path $lf) { Read-Link $lf } else { $null }
+            if ($lk -and $lk.repo) {
+                $rd = if ($lk.repoPinned) { Resolve-LinkDir $lk } else { $cwd }
+                $st = Get-LinkStatus $lk $rd (-not $NoFetch) $false
                 Write-Output "git: $($st.Status)"; foreach ($n in $st.Notes) { Write-Output "- $n" }
                 if ($st.Status -notin 'same', 'ahead' -and -not $Force) { Write-Output "Not opened: bring the clone up to date first (check -Pull), or pass -Force to open anyway."; break }
             }

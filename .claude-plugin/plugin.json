@@ -1,6 +1,6 @@
 {
   "name": "session-vault",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": { "name": "leekyu0204" },
   "description": "Back up Claude Code sessions to a synced folder (e.g. Google Drive), keep chosen sessions in step across PCs (transcript and git state), resume them on another PC, group related sessions, or load past sessions' context into the current one.",
   "hooks": {

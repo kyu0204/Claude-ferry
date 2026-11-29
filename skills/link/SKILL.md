@@ -16,6 +16,8 @@ A linked session also follows you between PCs: whenever a session starts on a PC
 
 - Link the current session: run `link -Current` from the session's project folder. Check that the printed id is this session (the scratchpad path or transcript path holds it); if not, pass `-Id <prefix>`.
 - Link a past session: find it with `list -Source local -Filter <text>`, then `link -Id <prefix>`.
+- When the session's work lives in another folder than the session's own (for example the session ran in one project but built another), pin it: `-Repo "<repo folder>"`. On another PC the pinned repository is found by its remote.
+- To keep and sync only the conversation, with no repository: `-NoRepo`.
 - Group sessions that belong to one piece of work: add `-Group <name>` (also works on a session that is already linked). `links -Group <name>` lists a group; the `load` skill can read a whole group with `digest -Group <name>`.
 - Show linked sessions: `links`.
 - Bring linked sessions up to date by hand: `sync -All` or `sync -Id <prefix>` (see the `resume` skill for the statuses).

@@ -40,7 +40,7 @@ A running window cannot reload its conversation, so when the conversation went o
 
 ## Linked sessions
 
-Only sessions you pick are linked (`link -Current` or `link -Id <prefix>`, optionally `-Group <name>`). Each gets `<vault>\links\<id>.json` with the repository's `origin` remote, branch, HEAD, whether HEAD is pushed, uncommitted tracked files, the untracked count, the commits the session made, and its group. Nothing is written to the repository or GitHub.
+Only sessions you pick are linked (`link -Current` or `link -Id <prefix>`, optionally `-Group <name>`). The repository is the one of the session's folder, or the one pinned with `-Repo <folder>` when the work lives elsewhere; `-NoRepo` keeps only the conversation. Each gets `<vault>\links\<id>.json` with the repository's `origin` remote, branch, HEAD, whether HEAD is pushed, uncommitted tracked files, the untracked count, the commits the session made, and its group. Nothing is written to the repository or GitHub.
 
 A linked session that is only in the vault is restored on another PC into the clone whose `origin` matches (searched among the folders of this PC's sessions and two levels under the user folder, Documents, source\repos, and `config -SearchRoot` folders).
 
@@ -61,7 +61,7 @@ vault.ps1 restore -Source <folder> -All -PathMap @{ 'C:\Users\me\Documents\pjt' 
 vault.ps1 open -Id 51f15226 [-Fork] [-PrintOnly]
 vault.ps1 digest -Id 51f15226 [-Source vault]
 vault.ps1 digest -Group valolineup
-vault.ps1 link -Current | -Id 51f15226 [-Group valolineup]
+vault.ps1 link -Current | -Id 51f15226 [-Group valolineup] [-Repo "D:\work\lol-minimap" | -NoRepo]
 vault.ps1 links [-Group valolineup]
 vault.ps1 unlink -Id 51f15226
 vault.ps1 sync -Id 51f15226 | -All [-ProjectPath "D:\work\pochamps"] [-Prefer local|vault] [-Force]
