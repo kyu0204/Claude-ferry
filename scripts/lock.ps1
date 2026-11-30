@@ -4,7 +4,8 @@ claude-ferry lock: one window per session on this PC.
   prompt (UserPromptSubmit) refuse prompts in a window that does not hold the lock
   end    (SessionEnd)       release the lock
 Output goes to the user only (systemMessage / block reason), never to the model.
-A prompt of exactly "ferry takeover" moves the lock to the window that sent it.
+A prompt of exactly "ferry takeover" moves the lock to the window that sent it; "ferry save" is passed to vault.ps1.
+Idle unless the lock is on (vault.ps1 config -Lock on); prompt.cmd and lock.cmd check that first.
 #>
 param([string]$Mode)
 $ErrorActionPreference = 'SilentlyContinue'
@@ -53,7 +54,10 @@ switch ($Mode) {
     }
     'prompt' {
         $text = ([string]$in.prompt).Trim()
-        if ($text -eq 'ferry takeover') {
+        if ($text -eq 'ferry save') {
+            # Saving is safe from any window; hand the prompt to vault.ps1.
+            $raw | powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'vault.ps1') hooksave
+        } elseif ($text -eq 'ferry takeover') {
             Set-Lock
             Out-Json @{ decision = 'block'; reason = 'claude-ferry: this window now holds the session. Do not keep typing in the other window. Send your message again.' }
         } elseif ($other) {

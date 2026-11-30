@@ -1,16 +1,16 @@
 {
   "name": "claude-ferry",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "author": { "name": "kyu0204" },
   "license": "MIT",
-  "description": "Back up Claude Code sessions to a synced folder (e.g. Google Drive), keep chosen sessions in step across PCs (transcript and git state), resume them on another PC, group related sessions, or load past sessions' context into the current one. One window per session on a PC.",
+  "description": "Back up Claude Code sessions to a synced folder (e.g. Google Drive), keep chosen sessions in step across PCs (transcript and git state), resume them on another PC, group related sessions, or load past sessions' context into the current one.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lock.ps1\" start",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/lock.cmd\" start",
             "timeout": 15
           },
           {
@@ -26,18 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lock.ps1\" prompt",
-            "timeout": 15
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1\" hookstop",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/prompt.cmd\"",
             "timeout": 60
           }
         ]
@@ -48,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lock.ps1\" end",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/lock.cmd\" end",
             "timeout": 15
           },
           {

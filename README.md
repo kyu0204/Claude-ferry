@@ -24,15 +24,21 @@ Hooks (all idle until a vault is set):
 
 | Hook | What it does |
 |---|---|
-| `Stop` | Backs up the running session, at most every 5 minutes |
 | `SessionEnd` | Backs up the finished session; refreshes the git snapshot of a linked session |
 | `SessionStart` | Brings every linked session on this PC up to date from the vault; warns when the window just opened holds an older copy than the vault, or when a linked session's clone is behind |
+| `UserPromptSubmit` | `ferry save` (see below); otherwise passes the prompt on in a few milliseconds without starting PowerShell |
 
 Hook messages are shown to you only; nothing is added to the model's context, so the hooks cost no tokens.
 
-## One window per session
+## Saving mid-session: `ferry save`
 
-The same session open in two windows on one PC (for example the desktop app and `claude --resume` in a terminal) would write two branches into one transcript. A lock in `%TEMP%\claude-ferry-locks\<session-id>` prevents that, with or without a vault:
+A running session is saved when it ends. To save it earlier (for example before moving to another PC), send exactly `ferry save` in the chat. The hook backs up the session at once and shows the result; the message is not sent to Claude, so it costs no tokens. Like any backup it never overwrites a vault copy that has turns this PC lacks.
+
+There is no periodic backup: Google Drive re-uploads a whole file on every change, which for a large transcript means tens of megabytes every few minutes.
+
+## One window per session (off by default)
+
+The same session open in two windows on one PC (for example the desktop app and `claude --resume` in a terminal) would write two branches into one transcript. `config -Lock on` turns on a lock in `%TEMP%\claude-ferry-locks\<session-id>` that prevents that, with or without a vault (`config -Lock off` turns it off). While it is on, each prompt starts PowerShell for the check (about 0.3 s).
 
 - the first window to start or send a prompt holds the session (the lock records its Claude Code process id);
 - a second window gets a warning when it opens, and its prompts are refused before they reach the model;

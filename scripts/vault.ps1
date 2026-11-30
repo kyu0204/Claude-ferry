@@ -4,7 +4,7 @@ synced folder), list them, restore chosen ones on another PC with a different fo
 layout, open them with `claude --resume`, or turn one into a readable digest.
 
 Commands:
-  config  [-VaultDir <path>]                     show or set the vault folder
+  config  [-VaultDir <path>] [-Lock on|off]      show or set the vault folder; turn the one-window-per-session lock on or off
   backup  [-All] [-Id <id>]                      copy sessions into the vault (changed files only)
   hook                                           SessionEnd hook entry (reads hook JSON on stdin)
   list    [-Source vault|local|<path>] [-Filter <text>] [-Id <prefix>]
@@ -27,7 +27,7 @@ shorter is its prefix; when both added lines, nothing is overwritten (a conflict
 #>
 param(
     [Parameter(Position = 0, Mandatory = $true)]
-    [ValidateSet('config', 'backup', 'hook', 'list', 'restore', 'open', 'digest', 'link', 'unlink', 'links', 'check', 'sync', 'hookstart', 'hookstop')][string]$Command,
+    [ValidateSet('config', 'backup', 'hook', 'list', 'restore', 'open', 'digest', 'link', 'unlink', 'links', 'check', 'sync', 'hookstart', 'hookstop', 'hooksave')][string]$Command,
     [string]$Source = 'vault',
     [string[]]$Id,
     [string]$Filter,
@@ -46,6 +46,7 @@ param(
     [string]$Repo,
     [switch]$NoRepo,
     [switch]$New,
+    [ValidateSet('on', 'off')][string]$Lock,
     [ValidateSet('local', 'vault')][string]$Prefer,
     [string[]]$SearchRoot,
     [int]$Limit = 30,
@@ -883,6 +884,10 @@ function Get-LinkFor([string]$id) {
 
 switch ($Command) {
     'config' {
+        # The lock is a flag file so the cmd hooks can check it without starting PowerShell.
+        $lockFlag = Join-Path $ClaudeHome 'claude-ferry-lock.on'
+        if ($Lock -eq 'on') { [IO.File]::WriteAllText($lockFlag, '') }
+        if ($Lock -eq 'off' -and (Test-Path $lockFlag)) { Remove-Item -LiteralPath $lockFlag -Force }
         if ($VaultDir -or $SearchRoot) {
             $c = Get-Config
             $o = [ordered]@{ vaultDir = $c.vaultDir; searchRoots = @($c.searchRoots | Where-Object { $_ }) }
@@ -893,6 +898,7 @@ switch ($Command) {
         $v = Get-VaultDir
         Write-Output ("vault: " + $(if ($v) { $v } else { '(not set)' }))
         Write-Output ("clone search roots: " + ((Get-SearchRoots) -join '; '))
+        Write-Output ("one window per session (lock): " + $(if (Test-Path $lockFlag) { 'on' } else { 'off' }))
         Write-Output "config file: $ConfigFile"
     }
     'hook' {
@@ -972,8 +978,31 @@ switch ($Command) {
         } catch {}
         exit 0
     }
+    'hooksave' {
+        # UserPromptSubmit hook, reached only for prompts containing "ferry save" (prompt.cmd filters the rest).
+        # A prompt of exactly "ferry save" backs up this session now and is not sent to the model.
+        try {
+            $h = [Console]::In.ReadToEnd() | ConvertFrom-Json
+            if (([string]$h.prompt).Trim() -ne 'ferry save') { exit 0 }
+            $msg = $null
+            if (-not (Get-VaultDir)) { $msg = 'claude-ferry: no vault folder is set. Run /claude-ferry:backup to set one.' }
+            elseif (-not $h.transcript_path -or -not (Test-Path $h.transcript_path)) { $msg = 'claude-ferry: this session has no transcript to save yet.' }
+            else {
+                $r = Invoke-Backup @($h.transcript_path)
+                $names = @{ 'local-only' = 'first copy uploaded'; 'local-ahead' = 'new turns uploaded'; 'same' = 'already up to date'; 'diverged' = 'both copies changed, this copy kept in conflicts'; 'vault-ahead' = 'the vault has newer turns, not overwritten' }
+                $st = @($r.Keys | Where-Object { $r[$_].Count } | ForEach-Object { if ($names[$_]) { $names[$_] } else { $_ } }) -join ', '
+                try { Update-LinkFromHook $h } catch {}
+                $lines = 0; $rd = Open-Lines $h.transcript_path; try { while ($null -ne $rd.ReadLine()) { $lines++ } } finally { $rd.Close() }
+                $msg = "claude-ferry: saved this session to the vault ($st, $lines lines, $((Get-Date).ToString('HH:mm:ss'))). This message was not sent to Claude."
+            }
+            [Console]::Out.Write(([pscustomobject]@{ decision = 'block'; reason = $msg } | ConvertTo-Json -Compress))
+        } catch {
+            [Console]::Out.Write(([pscustomobject]@{ decision = 'block'; reason = "claude-ferry: save failed: $($_.Exception.Message)" } | ConvertTo-Json -Compress))
+        }
+        exit 0
+    }
     'hookstop' {
-        # Stop hook: back up the running session at most every 5 minutes (SessionEnd catches the rest).
+        # Former Stop hook (until 0.6): back up the running session at most every 5 minutes. No longer registered.
         try {
             $h = [Console]::In.ReadToEnd() | ConvertFrom-Json
             if (-not (Get-VaultDir) -or -not $h.session_id -or -not $h.transcript_path -or -not (Test-Path $h.transcript_path)) { exit 0 }
