@@ -81,3 +81,7 @@ Claude Code files a session under a folder named after the project path, with ev
 - Running the same session on two PCs at the same time splits it; the copies are kept apart as a conflict, never merged.
 - Google Drive must have finished syncing the vault before the other PC reads it.
 - Transcripts can contain secrets you pasted; keep the vault private.
+
+## License
+
+MIT
