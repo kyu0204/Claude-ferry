@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "session-vault",
   "description": "Personal marketplace for the session-vault plugin.",
-  "owner": { "name": "leekyu0204" },
+  "owner": { "name": "kyu0204" },
   "plugins": [
     {
       "name": "session-vault",

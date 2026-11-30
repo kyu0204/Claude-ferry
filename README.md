@@ -56,16 +56,16 @@ Everything goes through `scripts/vault.ps1` (Windows PowerShell 5.1+):
 vault.ps1 config -VaultDir "G:\My Drive\claude-sessions"
 vault.ps1 backup -All
 vault.ps1 list [-Source vault|local|<folder>] [-Filter text]
-vault.ps1 restore -Source <folder> -Id 51f15226 -ProjectPath "D:\work\pochamps" [-WithMemory]
+vault.ps1 restore -Source <folder> -Id a1b2c3d4 -ProjectPath "D:\work\my-app" [-WithMemory]
 vault.ps1 restore -Source <folder> -All -PathMap @{ 'C:\Users\me\Documents\pjt' = 'D:\dev' }
-vault.ps1 open -Id 51f15226 [-Fork] [-PrintOnly]
-vault.ps1 digest -Id 51f15226 [-Source vault]
-vault.ps1 digest -Group valolineup
-vault.ps1 link -Current | -Id 51f15226 [-Group valolineup] [-Repo "D:\work\lol-minimap" | -NoRepo]
-vault.ps1 links [-Group valolineup]
-vault.ps1 unlink -Id 51f15226
-vault.ps1 sync -Id 51f15226 | -All [-ProjectPath "D:\work\pochamps"] [-Prefer local|vault] [-Force]
-vault.ps1 check -Id 51f15226 [-ProjectPath "D:\work\pochamps"] [-Pull] [-NoFetch]
+vault.ps1 open -Id a1b2c3d4 [-Fork] [-PrintOnly]
+vault.ps1 digest -Id a1b2c3d4 [-Source vault]
+vault.ps1 digest -Group my-feature
+vault.ps1 link -Current | -Id a1b2c3d4 [-Group my-feature] [-Repo "D:\work\other-app" | -NoRepo]
+vault.ps1 links [-Group my-feature]
+vault.ps1 unlink -Id a1b2c3d4
+vault.ps1 sync -Id a1b2c3d4 | -All [-ProjectPath "D:\work\my-app"] [-Prefer local|vault] [-Force]
+vault.ps1 check -Id a1b2c3d4 [-ProjectPath "D:\work\my-app"] [-Pull] [-NoFetch]
 vault.ps1 config -SearchRoot "D:\dev","E:\work"
 ```
 
