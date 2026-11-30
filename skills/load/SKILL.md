@@ -13,8 +13,8 @@ The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not
 ## Steps
 
 1. Find the session: `list -Source local -Filter <text>` first, then `list` (vault) if not found. If several match, show the rows (id, date, title, project) and let the user pick. Never pick the current session.
-   For a group of linked sessions (one piece of work across several sessions), `links` shows the groups; use `digest -Group <name> -Source <src>` in step 2 to get one digest of all of them, oldest first, and make the handoff cover the whole thread.
-2. Build the digest: `digest -Id <prefix> -Source <src>`. It prints the digest file path and its size. The digest has the user's messages, the assistant's replies, one line per tool call, and any earlier compaction summaries; tool outputs are left out.
+   For a group of linked sessions (one piece of work across several sessions), `links` shows the groups; use `digest -Group <name> -Source <src> -New` in step 2 to get one digest of all of them, oldest first, and make the handoff cover the whole thread.
+2. Build the digest: `digest -Id <prefix> -Source <src> -New` (or `digest -Group <name> -Source <src> -New`). With `-New`, a session this conversation already loaded comes back with only the turns added since; the last output line says "new part only" in that case, and the digest says "No new turns" when nothing was added (then tell the user so and stop). It prints the digest file path and its size. The digest has the user's messages, the assistant's replies, one line per tool call, and any earlier compaction summaries; tool outputs are left out.
 3. Read the digest with the Read tool. If it is large (over ~150k chars), read the start (goals), any `[Summary of earlier conversation]` sections, and the last part in full; skim the middle in pages.
 4. Write a short handoff in the conversation, in the user's language:
    - goal of that session

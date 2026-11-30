@@ -10,7 +10,7 @@ Commands:
   list    [-Source vault|local|<path>] [-Filter <text>] [-Id <prefix>]
   restore [-Source ...] [-Id ...] [-ProjectPath <path> | -PathMap @{old=new}] [-WithMemory] [-Force]
   open    -Id <prefix> [-Fork] [-PrintOnly]      open the session in a new terminal with claude --resume
-  digest  -Id <prefix> [-Source ...]             write a readable transcript digest, print its path
+  digest  -Id <prefix> [-Source ...] [-New]       write a readable transcript digest, print its path (-New: only turns this conversation has not loaded yet)
   link    -Current | -Id <prefix>                link a session to its git state (snapshot kept in the vault)
   unlink  -Id <prefix>                           stop linking a session (removes its snapshot)
   links                                          list linked sessions
@@ -45,6 +45,7 @@ param(
     [string]$Group,
     [string]$Repo,
     [switch]$NoRepo,
+    [switch]$New,
     [ValidateSet('local', 'vault')][string]$Prefer,
     [string[]]$SearchRoot,
     [int]$Limit = 30,
@@ -58,8 +59,8 @@ $ProjectsDir = Join-Path $ClaudeHome 'projects'
 $ConfigFile = Join-Path $ClaudeHome 'claude-ferry.json'
 # Settings written before the rename from session-vault carry over once.
 foreach ($pair in @(@('session-vault.json', 'claude-ferry.json'), @('session-vault-state.json', 'claude-ferry-state.json'))) {
-    $old = Join-Path $ClaudeHome $pair[0]; $new = Join-Path $ClaudeHome $pair[1]
-    if ((Test-Path $old) -and -not (Test-Path $new)) { try { Move-Item -LiteralPath $old -Destination $new } catch {} }
+    $oldName = Join-Path $ClaudeHome $pair[0]; $newName = Join-Path $ClaudeHome $pair[1]
+    if ((Test-Path $oldName) -and -not (Test-Path $newName)) { try { Move-Item -LiteralPath $oldName -Destination $newName } catch {} }
 }
 $GuidPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
@@ -416,21 +417,56 @@ function Get-ToolLine($block) {
     return "- tool **$($block.name)** " + (($parts | Select-Object -First 2) -join ' | ')
 }
 
+# What each conversation already loaded with digest -New: { "<current session id>": { "<loaded session id>": { lines, key, at } } }
+$LoadedFile = Join-Path $ClaudeHome 'claude-ferry-loaded.json'
+
+function Get-LoadedMark([string]$srcId) {
+    $cur = $env:CLAUDE_CODE_SESSION_ID
+    if (-not $New -or -not $cur -or -not (Test-Path $LoadedFile)) { return $null }
+    try { $all = [IO.File]::ReadAllText($LoadedFile, $Utf8) | ConvertFrom-Json } catch { return $null }
+    $c = $all.PSObject.Properties[$cur]; if (-not $c) { return $null }
+    $m = $c.Value.PSObject.Properties[$srcId]; if ($m) { return $m.Value }
+    return $null
+}
+
+function Save-LoadedMark([string]$srcId, [int]$lines, [string]$key) {
+    $cur = $env:CLAUDE_CODE_SESSION_ID
+    if (-not $New -or -not $cur -or $lines -le 0) { return }
+    $all = [pscustomobject]@{}
+    if (Test-Path $LoadedFile) { try { $all = [IO.File]::ReadAllText($LoadedFile, $Utf8) | ConvertFrom-Json } catch {} }
+    if (-not $all.PSObject.Properties[$cur]) { $all | Add-Member -NotePropertyName $cur -NotePropertyValue ([pscustomobject]@{}) }
+    $mark = [pscustomobject]@{ lines = $lines; key = $key; at = (Get-Date).ToString('o') }
+    $all.$cur | Add-Member -NotePropertyName $srcId -NotePropertyValue $mark -Force
+    [IO.File]::WriteAllText($LoadedFile, ($all | ConvertTo-Json -Depth 5), $Utf8)
+}
+
 function Write-Digest($s) {
     $outDir = Join-Path $env:TEMP 'claude-ferry'
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     $out = Join-Path $outDir ($s.Id + '.md')
+    # With -New, skip what this conversation already loaded, when that part is unchanged.
+    $mark = Get-LoadedMark $s.Id
+    $skip = 0
+    if ($mark -and [int]$mark.lines -gt 0) {
+        $r = Open-Lines $s.File.FullName
+        try { $n = 0; $last = $null; while ($n -lt [int]$mark.lines -and $null -ne ($l = $r.ReadLine())) { $n++; $last = $l } } finally { $r.Close() }
+        if ($n -eq [int]$mark.lines -and $last -and (Get-LineKey $last) -eq [string]$mark.key) { $skip = $n }
+    }
     $sb = New-Object Text.StringBuilder
     [void]$sb.AppendLine("# Session $($s.Id)")
     [void]$sb.AppendLine("Title: $($s.Title)")
     [void]$sb.AppendLine("Project: $($s.Cwd)")
     [void]$sb.AppendLine("Last activity: $($s.Date.ToString('yyyy-MM-dd HH:mm'))")
     [void]$sb.AppendLine("Original file: $($s.File.FullName)")
+    if ($skip) { [void]$sb.AppendLine("Only the turns after the part this conversation loaded on $($mark.at) (transcript line $skip).") }
     [void]$sb.AppendLine('')
     $turns = 0
+    $lineNo = 0; $lastLine = $null
     $reader = Open-Lines $s.File.FullName
     try {
         while ($null -ne ($line = $reader.ReadLine())) {
+            $lineNo++; $lastLine = $line
+            if ($lineNo -le $skip) { continue }
             if ($line.Length -gt 3MB) { continue }
             $isUser = $line.Contains('"type":"user"'); $isAsst = $line.Contains('"type":"assistant"')
             if (-not ($isUser -or $isAsst)) { continue }
@@ -463,9 +499,11 @@ function Write-Digest($s) {
             }
         }
     } finally { $reader.Close() }
+    if ($lastLine) { Save-LoadedMark $s.Id $lineNo (Get-LineKey $lastLine) }
+    if ($skip -and $lineNo -eq $skip) { [void]$sb.AppendLine('No new turns since the last load.') }
     [IO.File]::WriteAllText($out, $sb.ToString(), $Utf8)
     Write-Output "digest: $out"
-    Write-Output ("user turns: {0}  chars: {1}" -f $turns, $sb.Length)
+    Write-Output ("user turns: {0}  chars: {1}{2}" -f $turns, $sb.Length, $(if ($skip) { "  (new part only, after line $skip)" } else { '' }))
 }
 
 # ---------- git links ----------

@@ -61,6 +61,8 @@ A linked session that is only in the vault is restored on another PC into the cl
 
 Groups tie together sessions of one piece of work; `digest -Group <name>` writes one digest of all of them, oldest first, for the `load` skill.
 
+`digest -New` (used by the `load` skill) remembers, per conversation, how far each session was loaded (`~/.claude/claude-ferry-loaded.json`). Loading the same session again in that conversation gives only the turns added since, or "No new turns"; the whole session is given again when the loaded part changed or the conversation id is unknown.
+
 ## Script
 
 Everything goes through `scripts/vault.ps1` (Windows PowerShell 5.1+):
@@ -72,8 +74,8 @@ vault.ps1 list [-Source vault|local|<folder>] [-Filter text]
 vault.ps1 restore -Source <folder> -Id a1b2c3d4 -ProjectPath "D:\work\my-app" [-WithMemory]
 vault.ps1 restore -Source <folder> -All -PathMap @{ 'C:\Users\me\Documents\pjt' = 'D:\dev' }
 vault.ps1 open -Id a1b2c3d4 [-Fork] [-PrintOnly]
-vault.ps1 digest -Id a1b2c3d4 [-Source vault]
-vault.ps1 digest -Group my-feature
+vault.ps1 digest -Id a1b2c3d4 [-Source vault] [-New]
+vault.ps1 digest -Group my-feature [-New]
 vault.ps1 link -Current | -Id a1b2c3d4 [-Group my-feature] [-Repo "D:\work\other-app" | -NoRepo]
 vault.ps1 links [-Group my-feature]
 vault.ps1 unlink -Id a1b2c3d4
