@@ -1,6 +1,6 @@
 ---
 name: backup
-description: Set up or run claude-ferry backups of Claude Code sessions to a vault folder such as a Google Drive synced folder. Use when the user wants to set the backup folder, back up sessions now, or check backup status.
+description: Set the backup folder (e.g. Google Drive), back up sessions now, or check backup status.
 ---
 
 # claude-ferry: backup

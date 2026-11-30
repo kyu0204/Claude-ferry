@@ -1,6 +1,6 @@
 ---
 name: link
-description: Link chosen Claude Code sessions to their project's git/GitHub state so another PC can check its clone is current before resuming them. Use when the user wants a session tied to its commits, wants to see which sessions are linked, or wants to unlink one.
+description: Link chosen sessions to their git/GitHub state and group them; list or unlink them.
 ---
 
 # claude-ferry: link

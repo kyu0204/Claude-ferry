@@ -1,6 +1,6 @@
 ---
 name: resume
-description: Restore a backed-up Claude Code session onto this PC (re-linking it to a project folder whose path may differ from the original PC) and open it with claude --resume in a new terminal. Use when the user wants to continue an old or backed-up session as the original session.
+description: Restore a backed-up session on this PC (path remapping) and continue it as the original session with claude --resume.
 ---
 
 # claude-ferry: resume

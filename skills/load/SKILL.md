@@ -1,6 +1,6 @@
 ---
 name: load
-description: Load an earlier or backed-up Claude Code session's context into the current conversation so work can continue here. Use when the user wants to pick up where an old session left off without switching sessions, or asks what was done in a past session.
+description: Load a past or backed-up session's context into this conversation, or tell what a past session did.
 ---
 
 # claude-ferry: load
