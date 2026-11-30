@@ -5,7 +5,7 @@ Back up Claude Code sessions to a folder synced by Google Drive (or any cloud cl
 ## Install
 
 ```powershell
-claude plugin marketplace add <path or git URL of this folder>
+claude plugin marketplace add kyu0204/Claude-ferry
 claude plugin install claude-ferry@claude-ferry
 ```
 
