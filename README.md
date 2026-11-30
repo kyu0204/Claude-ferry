@@ -34,6 +34,8 @@ Hook messages are shown to you only; nothing is added to the model's context, so
 
 A running session is saved when it ends. To save it earlier (for example before moving to another PC), send exactly `ferry save` in the chat. The hook backs up the session at once and shows the result; the message is not sent to Claude, so it costs no tokens. Like any backup it never overwrites a vault copy that has turns this PC lacks.
 
+When the session is linked to a repository (`link`), `ferry save` also pushes it: committed work only, never forced; a branch with no upstream is pushed to `origin` under its own name; uncommitted changes are listed, not committed. `vault.ps1 save -Id <prefix>` or `save -All` does the same from a terminal for chosen or all linked sessions.
+
 There is no periodic backup: Google Drive re-uploads a whole file on every change, which for a large transcript means tens of megabytes every few minutes.
 
 ## One window per session (off by default)

@@ -8,7 +8,7 @@ description: Set the backup folder (e.g. Google Drive), back up sessions now, or
 The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `claude-ferry`). Run it with PowerShell:
 `powershell -NoProfile -ExecutionPolicy Bypass -File <vault.ps1> <command> ...`
 
-After setup, every session is backed up automatically when it ends (SessionEnd hook). To save the running session earlier, the user sends exactly `ferry save` in the chat: a hook saves it without the message reaching the model. Suggest that instead of running a backup command for the current session. A copy never overwrites a vault copy that has turns this PC lacks (the conversation went on at another PC); such sessions are reported and updated with `sync`.
+After setup, every session is backed up automatically when it ends (SessionEnd hook). To save the running session earlier, the user sends exactly `ferry save` in the chat: a hook saves it and pushes the linked repository (committed work only), without the message reaching the model. Suggest that instead of running a backup command for the current session. For other sessions: `save -Id <prefix>` or `save -All` (all linked sessions). A copy never overwrites a vault copy that has turns this PC lacks (the conversation went on at another PC); such sessions are reported and updated with `sync`.
 
 ## Steps
 
