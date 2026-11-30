@@ -18,6 +18,7 @@ Commands:
                                                  compare this PC's clone with the session's last git state
   sync    -Id <prefix,...> | -All [-ProjectPath <path>] [-Prefer local|vault] [-Force]
                                                  bring a session's transcript up to date both ways (this PC <-> vault)
+  save    -Id <prefix,...> | -All                back up the conversation and git push the linked repository (what "ferry save" does)
   hookstart                                      SessionStart hook: update linked sessions, warn when this copy or clone is stale
   hookstop                                       Stop hook: back up the running session at most every 5 minutes
 
@@ -27,7 +28,7 @@ shorter is its prefix; when both added lines, nothing is overwritten (a conflict
 #>
 param(
     [Parameter(Position = 0, Mandatory = $true)]
-    [ValidateSet('config', 'backup', 'hook', 'list', 'restore', 'open', 'digest', 'link', 'unlink', 'links', 'check', 'sync', 'hookstart', 'hookstop', 'hooksave')][string]$Command,
+    [ValidateSet('config', 'backup', 'hook', 'list', 'restore', 'open', 'digest', 'link', 'unlink', 'links', 'check', 'sync', 'hookstart', 'hookstop', 'hooksave', 'save')][string]$Command,
     [string]$Source = 'vault',
     [string[]]$Id,
     [string]$Filter,
@@ -872,6 +873,37 @@ function Resolve-SessionId([string]$prefix) {
     return @($ids)[0]
 }
 
+function Push-LinkedRepo([string]$id, [string]$cwd) {
+    # ferry save: push the linked session's repository. Commits only (uncommitted work is reported, never committed),
+    # never forced; a branch with no upstream is pushed to origin under the same name.
+    $link = Get-LinkFor $id
+    if (-not $link) { return 'git: this session is not linked, so nothing was pushed (link it with /claude-ferry:link).' }
+    if ($link.noRepo -or -not $link.repo) { return $null }
+    $dir = if (-not $link.repoPinned -and $cwd -and (Test-Path $cwd)) { $cwd } else { Resolve-LinkDir $link }
+    $g = if ($dir -and (Test-Path $dir)) { Get-GitState $dir } else { $null }
+    if (-not $g) { return "git: no repository found at $dir; nothing pushed." }
+    $notes = New-Object Collections.Generic.List[string]
+    if (-not $g.remote) { return "git: $($g.root) has no 'origin' remote; nothing pushed." }
+    if (-not $g.branch -or $g.branch -eq 'HEAD') { return 'git: HEAD is detached; nothing pushed.' }
+    $ErrorActionPreference = 'Continue'; $env:GIT_TERMINAL_PROMPT = '0'
+    if ($g.upstream) {
+        $ahead = [int]([string](Invoke-Git $g.root @('rev-list', '--count', '@{u}..HEAD')))
+        if ($ahead -eq 0) { $notes.Add("git: $($g.branch) already pushed") }
+        else {
+            $out = & git -C $g.root push 2>&1 | Out-String
+            if ($LASTEXITCODE -eq 0) { $notes.Add("git: pushed $ahead commit(s) to $($g.upstream)") }
+            else { $notes.Add("git: push failed: " + (Get-Short (($out -split "`n" | Where-Object { $_ -match 'error|rejected|fatal|hint' } | Select-Object -First 2) -join ' ') 200)) }
+        }
+    } else {
+        $out = & git -C $g.root push -u origin $g.branch 2>&1 | Out-String
+        if ($LASTEXITCODE -eq 0) { $notes.Add("git: pushed new branch $($g.branch) to origin") }
+        else { $notes.Add("git: push failed: " + (Get-Short (($out -split "`n" | Where-Object { $_ -match 'error|rejected|fatal|hint' } | Select-Object -First 2) -join ' ') 200)) }
+    }
+    $dirty = @(Invoke-Git $g.root @('status', '--porcelain', '--untracked-files=no') | Where-Object { $_ }).Count
+    if ($dirty) { $notes.Add("$dirty uncommitted change(s) were not pushed (commit them first)") }
+    return ($notes -join '; ')
+}
+
 function Get-LinkFor([string]$id) {
     $v = Get-VaultDir
     if (-not $v) { return $null }
@@ -991,15 +1023,35 @@ switch ($Command) {
                 $r = Invoke-Backup @($h.transcript_path)
                 $names = @{ 'local-only' = 'first copy uploaded'; 'local-ahead' = 'new turns uploaded'; 'same' = 'already up to date'; 'diverged' = 'both copies changed, this copy kept in conflicts'; 'vault-ahead' = 'the vault has newer turns, not overwritten' }
                 $st = @($r.Keys | Where-Object { $r[$_].Count } | ForEach-Object { if ($names[$_]) { $names[$_] } else { $_ } }) -join ', '
+                $git = $null; try { $git = Push-LinkedRepo ([string]$h.session_id) ([string]$h.cwd) } catch { $git = "git: $($_.Exception.Message)" }
                 try { Update-LinkFromHook $h } catch {}
                 $lines = 0; $rd = Open-Lines $h.transcript_path; try { while ($null -ne $rd.ReadLine()) { $lines++ } } finally { $rd.Close() }
-                $msg = "claude-ferry: saved this session to the vault ($st, $lines lines, $((Get-Date).ToString('HH:mm:ss'))). This message was not sent to Claude."
+                $msg = "claude-ferry: saved this session to the vault ($st, $lines lines, $((Get-Date).ToString('HH:mm:ss')))." + $(if ($git) { " $git." } else { '' }) + " This message was not sent to Claude."
             }
             [Console]::Out.Write(([pscustomobject]@{ decision = 'block'; reason = $msg } | ConvertTo-Json -Compress))
         } catch {
             [Console]::Out.Write(([pscustomobject]@{ decision = 'block'; reason = "claude-ferry: save failed: $($_.Exception.Message)" } | ConvertTo-Json -Compress))
         }
         exit 0
+    }
+    'save' {
+        # What "ferry save" does, for chosen or all linked sessions: back up the conversation, push the linked repository.
+        if (-not (Get-VaultDir)) { throw "Vault folder not set. Run: vault.ps1 config -VaultDir <folder>" }
+        if ($All) { $ids = @(Get-ChildItem (Get-LinksDir) -Filter '*.json' -File -ErrorAction SilentlyContinue | ForEach-Object { $_.BaseName }) }
+        elseif ($Id) { $ids = @($Id | ForEach-Object { Resolve-SessionId $_ }) }
+        else { throw "Pass -Id <prefix,...> or -All (every linked session)." }
+        foreach ($sid in $ids) {
+            $t = Find-LocalTranscript $sid
+            if (-not $t) { Write-Output ("{0}  not on this PC; skipped" -f $sid.Substring(0, 8)); continue }
+            $tp = if ($t -is [IO.FileInfo]) { $t.FullName } else { [string]$t }
+            $r = Invoke-Backup @($tp)
+            $st = @($r.Keys | Where-Object { $r[$_].Count }) -join ', '
+            $s = Get-SessionInfo (Get-Item $tp) (Get-DesktopTitles)
+            $git = $null; try { $git = Push-LinkedRepo $sid ([string]$s.Cwd) } catch { $git = "git: $($_.Exception.Message)" }
+            try { Update-LinkFromHook ([pscustomobject]@{ session_id = $sid; transcript_path = $tp; cwd = $s.Cwd }) } catch {}
+            Write-Output ("{0}  {1}  conversation: {2}" -f $sid.Substring(0, 8), $s.Title, $st)
+            if ($git) { Write-Output "          $git" }
+        }
     }
     'hookstop' {
         # Former Stop hook (until 0.6): back up the running session at most every 5 minutes. No longer registered.
