@@ -1,11 +1,11 @@
 ---
 name: backup
-description: Set up or run session-vault backups of Claude Code sessions to a vault folder such as a Google Drive synced folder. Use when the user wants to set the backup folder, back up sessions now, or check backup status.
+description: Set up or run claude-ferry backups of Claude Code sessions to a vault folder such as a Google Drive synced folder. Use when the user wants to set the backup folder, back up sessions now, or check backup status.
 ---
 
-# session-vault: backup
+# claude-ferry: backup
 
-The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `session-vault`). Run it with PowerShell:
+The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `claude-ferry`). Run it with PowerShell:
 `powershell -NoProfile -ExecutionPolicy Bypass -File <vault.ps1> <command> ...`
 
 After setup, every session is backed up automatically: a Stop hook copies the running session at most every 5 minutes, and a SessionEnd hook copies it when it ends. A copy never overwrites a vault copy that has turns this PC lacks (the conversation went on at another PC); such sessions are reported and updated with `sync`.

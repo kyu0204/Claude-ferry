@@ -3,9 +3,9 @@ name: resume
 description: Restore a backed-up Claude Code session onto this PC (re-linking it to a project folder whose path may differ from the original PC) and open it with claude --resume in a new terminal. Use when the user wants to continue an old or backed-up session as the original session.
 ---
 
-# session-vault: resume
+# claude-ferry: resume
 
-The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `session-vault`). Run it with PowerShell:
+The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `claude-ferry`). Run it with PowerShell:
 `powershell -NoProfile -ExecutionPolicy Bypass -File <vault.ps1> <command> ...`
 
 `-Source` is `vault` (default, the configured vault), `local` (this PC's `~/.claude`), or a folder path (e.g. files the user downloaded from Drive).

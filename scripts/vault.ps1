@@ -1,5 +1,5 @@
 <#
-session-vault: back up Claude Code sessions to a folder (for example a Google Drive
+claude-ferry: back up Claude Code sessions to a folder (for example a Google Drive
 synced folder), list them, restore chosen ones on another PC with a different folder
 layout, open them with `claude --resume`, or turn one into a readable digest.
 
@@ -55,7 +55,12 @@ $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $Utf8 = New-Object Text.UTF8Encoding($false)
 $ProjectsDir = Join-Path $ClaudeHome 'projects'
-$ConfigFile = Join-Path $ClaudeHome 'session-vault.json'
+$ConfigFile = Join-Path $ClaudeHome 'claude-ferry.json'
+# Settings written before the rename from session-vault carry over once.
+foreach ($pair in @(@('session-vault.json', 'claude-ferry.json'), @('session-vault-state.json', 'claude-ferry-state.json'))) {
+    $old = Join-Path $ClaudeHome $pair[0]; $new = Join-Path $ClaudeHome $pair[1]
+    if ((Test-Path $old) -and -not (Test-Path $new)) { try { Move-Item -LiteralPath $old -Destination $new } catch {} }
+}
 $GuidPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
 # ---------- config ----------
@@ -66,6 +71,7 @@ function Get-Config {
 }
 
 function Get-VaultDir {
+    if ($env:CLAUDE_FERRY_DIR) { return $env:CLAUDE_FERRY_DIR }
     if ($env:SESSION_VAULT_DIR) { return $env:SESSION_VAULT_DIR }
     $c = Get-Config
     if ($c.vaultDir) { return [string]$c.vaultDir }
@@ -411,7 +417,7 @@ function Get-ToolLine($block) {
 }
 
 function Write-Digest($s) {
-    $outDir = Join-Path $env:TEMP 'session-vault'
+    $outDir = Join-Path $env:TEMP 'claude-ferry'
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     $out = Join-Path $outDir ($s.Id + '.md')
     $sb = New-Object Text.StringBuilder
@@ -879,12 +885,12 @@ switch ($Command) {
                 $head = if (Test-Path $hf) { Read-VaultHead $vault $cur } else { $null }
                 if ($head) {
                     $st = Compare-WithVault (Get-Keys $h.transcript_path) $head $vault
-                    if ($st -eq 'vault-ahead') { $alert = $true; $msgs.Add("This conversation went on at $($head.pc) ($($head.at)) after the copy this window opened. Close this window and reopen it with session-vault resume (open -Id $($cur.Substring(0, 8))), which loads the newer copy first; new turns here would split the conversation.") }
+                    if ($st -eq 'vault-ahead') { $alert = $true; $msgs.Add("This conversation went on at $($head.pc) ($($head.at)) after the copy this window opened. Close this window and reopen it with claude-ferry resume (open -Id $($cur.Substring(0, 8))), which loads the newer copy first; new turns here would split the conversation.") }
                     elseif ($st -eq 'diverged') { $alert = $true; $msgs.Add("This conversation also went on at $($head.pc) ($($head.at)); the two copies differ. Pick one with: sync -Id $($cur.Substring(0, 8)) -Prefer local|vault") }
                 }
             }
 
-            $stateFile = Join-Path $ClaudeHome 'session-vault-state.json'
+            $stateFile = Join-Path $ClaudeHome 'claude-ferry-state.json'
             $state = @{}
             if (Test-Path $stateFile) { try { $so = Read-Link $stateFile; foreach ($p in $so.PSObject.Properties) { $state[$p.Name] = $p.Value } } catch {} }
             $missing = New-Object Collections.Generic.List[string]
@@ -920,7 +926,7 @@ switch ($Command) {
                 if ($st.Status -notin 'same', 'ahead') { $alert = $true }
             }
             if ($msgs.Count -eq 0) { exit 0 }
-            $msg = 'session-vault: ' + ($msgs -join ' | ')
+            $msg = 'claude-ferry: ' + ($msgs -join ' | ')
             $out = [pscustomobject]@{ hookSpecificOutput = [pscustomobject]@{ hookEventName = 'SessionStart'; additionalContext = $msg } }
             if ($alert -or @($msgs | Where-Object { $_.StartsWith('Updated') }).Count) { $out | Add-Member -NotePropertyName systemMessage -NotePropertyValue $msg }
             [Console]::Out.Write(($out | ConvertTo-Json -Depth 4 -Compress))
@@ -932,7 +938,7 @@ switch ($Command) {
         try {
             $h = [Console]::In.ReadToEnd() | ConvertFrom-Json
             if (-not (Get-VaultDir) -or -not $h.session_id -or -not $h.transcript_path -or -not (Test-Path $h.transcript_path)) { exit 0 }
-            $stampDir = Join-Path $env:TEMP 'session-vault'
+            $stampDir = Join-Path $env:TEMP 'claude-ferry'
             $stamp = Join-Path $stampDir ("stop-" + $h.session_id)
             if ((Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).LastWriteTime).TotalMinutes -lt 5) { exit 0 }
             New-Item -ItemType Directory -Force -Path $stampDir | Out-Null
@@ -1079,7 +1085,7 @@ switch ($Command) {
                 [void]$sb.AppendLine("`n---`n")
                 [void]$sb.Append([IO.File]::ReadAllText($p, $Utf8))
             }
-            $outDir = Join-Path $env:TEMP 'session-vault'
+            $outDir = Join-Path $env:TEMP 'claude-ferry'
             New-Item -ItemType Directory -Force -Path $outDir | Out-Null
             $out = Join-Path $outDir ("group-" + ([regex]::Replace($Group, '[^\w.-]', '_')) + '.md')
             [IO.File]::WriteAllText($out, $sb.ToString(), $Utf8)

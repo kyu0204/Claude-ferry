@@ -1,4 +1,4 @@
-# session-vault
+# claude-ferry
 
 Back up Claude Code sessions to a folder synced by Google Drive (or any cloud client), then on another PC restore only the sessions you want, re-link them to project folders whose names or layout differ, and either resume the original session or load its context into the current one.
 
@@ -6,7 +6,7 @@ Back up Claude Code sessions to a folder synced by Google Drive (or any cloud cl
 
 ```powershell
 claude plugin marketplace add <path or git URL of this folder>
-claude plugin install session-vault@session-vault
+claude plugin install claude-ferry@claude-ferry
 ```
 
 Restart the Claude desktop app (or start a new CLI session) afterwards.
@@ -15,10 +15,10 @@ Restart the Claude desktop app (or start a new CLI session) afterwards.
 
 | Skill | What it does |
 |---|---|
-| `/session-vault:backup` | Set the vault folder, back up sessions now |
-| `/session-vault:resume` | Find a session, restore it (path remapping), open it with `claude --resume` in a new terminal |
-| `/session-vault:load` | Turn an old session into a digest and continue its work in the current conversation |
-| `/session-vault:link` | Link chosen sessions to their git/GitHub state; list or unlink them |
+| `/claude-ferry:backup` | Set the vault folder, back up sessions now |
+| `/claude-ferry:resume` | Find a session, restore it (path remapping), open it with `claude --resume` in a new terminal |
+| `/claude-ferry:load` | Turn an old session into a digest and continue its work in the current conversation |
+| `/claude-ferry:link` | Link chosen sessions to their git/GitHub state; list or unlink them |
 
 Hooks (all idle until a vault is set):
 

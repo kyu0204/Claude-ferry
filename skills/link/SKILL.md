@@ -3,9 +3,9 @@ name: link
 description: Link chosen Claude Code sessions to their project's git/GitHub state so another PC can check its clone is current before resuming them. Use when the user wants a session tied to its commits, wants to see which sessions are linked, or wants to unlink one.
 ---
 
-# session-vault: link
+# claude-ferry: link
 
-The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `session-vault`). Run it with PowerShell:
+The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `claude-ferry`). Run it with PowerShell:
 `powershell -NoProfile -ExecutionPolicy Bypass -File <vault.ps1> <command> ...`
 
 Only sessions the user picks are linked. A linked session gets a snapshot in `<vault>\links\<session-id>.json`: repository root, `origin` remote, branch, HEAD (and whether it is pushed), uncommitted tracked files, untracked count, and the commits the session made (from `git commit` output and the times its shell calls ran `git commit`). The snapshot is refreshed every time the session ends, on whichever PC ran it. Nothing is written to the repository or GitHub.

@@ -1,11 +1,11 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "session-vault",
-  "description": "Personal marketplace for the session-vault plugin.",
+  "name": "claude-ferry",
+  "description": "Personal marketplace for the claude-ferry plugin.",
   "owner": { "name": "kyu0204" },
   "plugins": [
     {
-      "name": "session-vault",
+      "name": "claude-ferry",
       "description": "Back up, restore, resume and load Claude Code sessions across PCs.",
       "source": "./",
       "category": "productivity"

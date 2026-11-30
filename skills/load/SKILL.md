@@ -3,9 +3,9 @@ name: load
 description: Load an earlier or backed-up Claude Code session's context into the current conversation so work can continue here. Use when the user wants to pick up where an old session left off without switching sessions, or asks what was done in a past session.
 ---
 
-# session-vault: load
+# claude-ferry: load
 
-The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `session-vault`). Run it with PowerShell:
+The script is `${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1`. If that variable is not substituted, find `vault.ps1` under `~/.claude/plugins` (path containing `claude-ferry`). Run it with PowerShell:
 `powershell -NoProfile -ExecutionPolicy Bypass -File <vault.ps1> <command> ...`
 
 `-Source` is `local` (this PC's sessions), `vault` (the configured vault), or a folder path.
