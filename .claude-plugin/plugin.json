@@ -1,17 +1,33 @@
 {
   "name": "claude-ferry",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": { "name": "kyu0204" },
   "license": "MIT",
-  "description": "Back up Claude Code sessions to a synced folder (e.g. Google Drive), keep chosen sessions in step across PCs (transcript and git state), resume them on another PC, group related sessions, or load past sessions' context into the current one.",
+  "description": "Back up Claude Code sessions to a synced folder (e.g. Google Drive), keep chosen sessions in step across PCs (transcript and git state), resume them on another PC, group related sessions, or load past sessions' context into the current one. One window per session on a PC.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lock.ps1\" start",
+            "timeout": 15
+          },
+          {
+            "type": "command",
             "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1\" hookstart",
             "timeout": 90
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lock.ps1\" prompt",
+            "timeout": 15
           }
         ]
       }
@@ -30,6 +46,11 @@
     "SessionEnd": [
       {
         "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lock.ps1\" end",
+            "timeout": 15
+          },
           {
             "type": "command",
             "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/vault.ps1\" hook",

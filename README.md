@@ -28,6 +28,19 @@ Hooks (all idle until a vault is set):
 | `SessionEnd` | Backs up the finished session; refreshes the git snapshot of a linked session |
 | `SessionStart` | Brings every linked session on this PC up to date from the vault; warns when the window just opened holds an older copy than the vault, or when a linked session's clone is behind |
 
+Hook messages are shown to you only; nothing is added to the model's context, so the hooks cost no tokens.
+
+## One window per session
+
+The same session open in two windows on one PC (for example the desktop app and `claude --resume` in a terminal) would write two branches into one transcript. A lock in `%TEMP%\claude-ferry-locks\<session-id>` prevents that, with or without a vault:
+
+- the first window to start or send a prompt holds the session (the lock records its Claude Code process id);
+- a second window gets a warning when it opens, and its prompts are refused before they reach the model;
+- the lock is released when the holding window ends, and a lock whose process is gone is taken over silently;
+- send exactly `ferry takeover` in a window to move the lock there (for example when the other window hangs).
+
+To work on a session in two windows at once, open a copy: `claude --resume <id> --fork-session`.
+
 ## Keeping copies in step
 
 Transcripts only grow, so two copies of a session are compared line by line (each line's `uuid`, or a hash of the line without its `cwd`, so copies restored under another folder still compare equal):

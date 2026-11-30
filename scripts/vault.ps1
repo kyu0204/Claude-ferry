@@ -927,9 +927,10 @@ switch ($Command) {
             }
             if ($msgs.Count -eq 0) { exit 0 }
             $msg = 'claude-ferry: ' + ($msgs -join ' | ')
-            $out = [pscustomobject]@{ hookSpecificOutput = [pscustomobject]@{ hookEventName = 'SessionStart'; additionalContext = $msg } }
-            if ($alert -or @($msgs | Where-Object { $_.StartsWith('Updated') }).Count) { $out | Add-Member -NotePropertyName systemMessage -NotePropertyValue $msg }
-            [Console]::Out.Write(($out | ConvertTo-Json -Depth 4 -Compress))
+            # Shown to the user only (systemMessage), never added to the model's context; quiet when all is well.
+            if ($alert -or @($msgs | Where-Object { $_.StartsWith('Updated') }).Count) {
+                [Console]::Out.Write(([pscustomobject]@{ systemMessage = $msg } | ConvertTo-Json -Compress))
+            }
         } catch {}
         exit 0
     }
